@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>列车闸瓦速换减本增效系统</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="系统导航">
+        <div class="brand">
+          <div class="brand-mark">N</div>
+          <div>
+            <strong>闸瓦速换</strong>
+            <span>减本增效系统</span>
+          </div>
+        </div>
+
+        <nav class="nav-list">
+          <button class="nav-item is-active" data-view="overview" type="button">总览</button>
+          <button class="nav-item" data-view="orders" type="button">现场工单</button>
+          <button class="nav-item" data-view="scan" type="button">NFC识别</button>
+          <button class="nav-item" data-view="inventory" type="button">仓储出入库</button>
+          <button class="nav-item" data-view="hmis" type="button">HMIS同步</button>
+        </nav>
+
+        <div class="side-status">
+          <span class="pulse"></span>
+          <div>
+            <strong>边缘节点在线</strong>
+            <small>北京西机务段 / 现场节点</small>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">NFC + 二维码 + 云端协同</p>
+            <h1>列车制动装置闸瓦更换数字化平台</h1>
+          </div>
+          <div class="top-actions">
+            <div class="segmented" role="group" aria-label="运行模式">
+              <button class="segment is-active" type="button" data-mode="云端">云端</button>
+              <button class="segment" type="button" data-mode="内网">内网</button>
+              <button class="segment" type="button" data-mode="离线缓存">离线缓存</button>
+            </div>
+            <span class="mode-status" id="mode-status">当前：云端</span>
+            <button class="primary-action" type="button" data-view-jump="scan">开始识别</button>
+          </div>
+        </header>
+
+        <section class="view is-active" id="view-overview" aria-labelledby="overview-title">
+          <div class="view-heading">
+            <div>
+              <h2 id="overview-title">运行总览</h2>
+              <p>实时掌握闸瓦更换、库存预警、异常审核和HMIS同步状态，保留核心业务入口。</p>
+            </div>
+            <span class="data-badge">演示数据</span>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="metric metric-red">
+              <span>今日工单</span>
+              <strong id="metric-orders">128</strong>
+              <small>较昨日 +12</small>
+            </article>
+            <article class="metric metric-teal">
+              <span>NFC识别通过率</span>
+              <strong id="metric-pass">96.8%</strong>
+              <small>二维码补扫 18 次</small>
+            </article>
+            <article class="metric metric-amber">
+              <span>库存预警</span>
+              <strong id="metric-stock-alerts">0</strong>
+              <small>低于安全线自动提示</small>
+            </article>
+            <article class="metric metric-blue">
+              <span>HMIS待同步</span>
+              <strong id="metric-sync">12</strong>
+              <small>最近同步 2分钟前</small>
+            </article>
+          </div>
+
+          <div class="overview-grid">
+            <section class="panel quick-panel">
+              <div class="panel-title">
+                <h3>快捷处理</h3>
+                <span>按岗位进入</span>
+              </div>
+              <div class="quick-actions">
+                <button type="button" data-view-jump="orders">
+                  <strong>现场申请</strong>
+                  <small>新建更换工单</small>
+                </button>
+                <button type="button" data-view-jump="scan">
+                  <strong>NFC确认</strong>
+                  <small>读取闸瓦标签</small>
+                </button>
+                <button type="button" data-view-jump="inventory">
+                  <strong>库存处理</strong>
+                  <small>登记出入库流水</small>
+                </button>
+                <button type="button" data-view-jump="hmis">
+                  <strong>同步审核</strong>
+                  <small>推送HMIS队列</small>
+                </button>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-title">
+                <h3>周更换趋势</h3>
+                <span>件</span>
+              </div>
+              <canvas class="chart" id="weeklyChart" width="520" height="260" aria-label="周更换趋势柱状图"></canvas>
+            </section>
+
+            <section class="panel">
+              <div class="panel-title">
+                <h3>数据闭环率</h3>
+                <span>实时</span>
+              </div>
+              <canvas class="chart" id="statusChart" width="520" height="260" aria-label="数据状态环形图"></canvas>
+              <div class="legend">
+                <span><i class="legend-dot teal"></i>已确认</span>
+                <span><i class="legend-dot amber"></i>待审核</span>
+                <span><i class="legend-dot red"></i>异常</span>
+              </div>
+            </section>
+          </div>
+
+          <section class="panel">
+            <div class="panel-title">
+              <h3>实时工单</h3>
+              <span id="order-count-label">6条记录</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>工单号</th>
+                    <th>车号</th>
+                    <th>机务段</th>
+                    <th>轮位</th>
+                    <th>闸瓦编码</th>
+                    <th>状态</th>
+                    <th>HMIS</th>
+                  </tr>
+                </thead>
+                <tbody id="overview-orders"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" id="view-orders" aria-labelledby="orders-title">
+          <div class="view-heading">
+            <div>
+              <h2 id="orders-title">现场更换工单</h2>
+              <p>列检员发起申请，仓库按工单出库，现场换装后由终端确认并回传。</p>
+            </div>
+            <div class="toolbar">
+              <input id="order-search" type="search" placeholder="搜索车号、工单或编码" />
+              <select id="order-filter" aria-label="工单状态筛选">
+                <option value="all">全部状态</option>
+                <option value="待配送">待配送</option>
+                <option value="换装中">换装中</option>
+                <option value="待审核">待审核</option>
+                <option value="已同步">已同步</option>
+              </select>
+              <button class="ghost-button" type="button" id="clear-filter">清空筛选</button>
+            </div>
+          </div>
+
+          <div class="split-grid">
+            <section class="panel">
+              <div class="panel-title">
+                <h3>新建更换申请</h3>
+                <span>终端提交</span>
+              </div>
+              <form class="form-grid" id="new-order-form">
+                <label>
+                  作业人员
+                  <input name="worker" required value="李晨" />
+                </label>
+                <label>
+                  车辆车号
+                  <input name="train" required value="C70-482196" />
+                </label>
+                <label>
+                  所属机务段
+                  <select name="workshop">
+                    <option>北京西机务段</option>
+                    <option>石家庄机务段</option>
+                    <option>唐山机务段</option>
+                    <option>张家口机务段</option>
+                  </select>
+                </label>
+                <label>
+                  安装轮位
+                  <input name="position" required value="3轴左侧" />
+                </label>
+                <label>
+                  识别方式
+                  <select name="method">
+                    <option>NFC</option>
+                    <option>二维码补扫</option>
+                    <option>短码人工校验</option>
+                  </select>
+                </label>
+                <label>
+                  闸瓦短码
+                  <input name="code" required value="BW260524-08" />
+                </label>
+                <button class="primary-action full" type="submit">提交申请</button>
+              </form>
+            </section>
+
+            <section class="panel">
+              <div class="panel-title">
+                <h3>工单池</h3>
+                <span id="filtered-count">0条</span>
+              </div>
+              <div class="order-list" id="order-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-scan" aria-labelledby="scan-title">
+          <div class="view-heading">
+            <div>
+              <h2 id="scan-title">NFC识别终端</h2>
+              <p>NFC优先，二维码补扫和短码校验兜底；网络不稳定时先本地缓存，恢复后补传。</p>
+            </div>
+            <button class="primary-action" type="button" id="simulate-scan">模拟读取NFC</button>
+          </div>
+
+          <div class="scan-layout">
+            <section class="phone-shell" aria-label="手持终端界面">
+              <div class="phone-top"></div>
+              <div class="phone-screen">
+                <span class="mini-label">列检手持终端</span>
+                <h3>闸瓦换装确认</h3>
+                <div class="scan-target">
+                  <img src="assets/nfc-tag-share.jpg" alt="NFC标签" />
+                  <span id="scan-ripple"></span>
+                </div>
+                <dl class="result-list">
+                  <div><dt>闸瓦编码</dt><dd id="scan-code">BW-20260524-1732</dd></div>
+                  <div><dt>车辆车号</dt><dd id="scan-train">C70-482196</dd></div>
+                  <div><dt>安装轮位</dt><dd id="scan-position">3轴左侧</dd></div>
+                  <div><dt>校验结果</dt><dd class="ok" id="scan-status">工单匹配</dd></div>
+                </dl>
+                <button class="phone-button" type="button" id="confirm-install">确认换装完成</button>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-title">
+                <h3>识别与校验</h3>
+                <span>双模兜底</span>
+              </div>
+              <div class="strategy-grid">
+                <div class="strategy-item">
+                  <strong>NFC被动标签</strong>
+                  <span>靠近即读，适合批量贴装和厂家前置编码。</span>
+                </div>
+                <div class="strategy-item">
+                  <strong>二维码补扫</strong>
+                  <span>兼容既有流程，作为NFC异常时的备用路径。</span>
+                </div>
+                <div class="strategy-item">
+                  <strong>完整编码+短码</strong>
+                  <span>后台唯一索引，现场可通过短码快速核对。</span>
+                </div>
+                <div class="strategy-item">
+                  <strong>异常待审核</strong>
+                  <span>重复领用、轮位缺失、未出库先安装进入复核队列。</span>
+                </div>
+              </div>
+              <div class="rule-board">
+                <strong>当前规则</strong>
+                <span>读取后先校验库存状态，再校验工单与车辆轮位，确认后写入同步队列。</span>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-title">
+                <h3>最近读取</h3>
+                <span id="scan-count">4条</span>
+              </div>
+              <div class="timeline" id="scan-timeline"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-inventory" aria-labelledby="inventory-title">
+          <div class="view-heading">
+            <div>
+              <h2 id="inventory-title">仓库综合出入库平台</h2>
+              <p>仓库员按工单配发闸瓦，平台自动记录出入库流水、库存变化和批次状态。</p>
+            </div>
+            <button class="primary-action" type="button" id="stock-adjust">生成补货建议</button>
+          </div>
+
+          <div class="inventory-grid">
+            <section class="panel inventory-main">
+              <div class="panel-title">
+                <h3>机务段库存</h3>
+                <span>安全线 120 件</span>
+              </div>
+              <div class="stock-grid" id="stock-grid"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-title">
+                <h3>出入库登记</h3>
+                <span>仓库端</span>
+              </div>
+              <form class="form-grid compact" id="stock-form">
+                <label>
+                  操作类型
+                  <select name="type">
+                    <option>入库</option>
+                    <option>出库</option>
+                  </select>
+                </label>
+                <label>
+                  机务段
+                  <select name="workshop">
+                    <option>北京西机务段</option>
+                    <option>石家庄机务段</option>
+                    <option>唐山机务段</option>
+                    <option>张家口机务段</option>
+                  </select>
+                </label>
+                <label>
+                  数量
+                  <input name="amount" type="number" min="1" value="24" />
+                </label>
+                <button class="primary-action full" type="submit">登记流水</button>
+              </form>
+            </section>
+
+            <section class="panel">
+              <div class="panel-title">
+                <h3>库存提示</h3>
+                <span>自动计算</span>
+              </div>
+              <div class="stock-tips" id="stock-tips"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-hmis" aria-labelledby="hmis-title">
+          <div class="view-heading">
+            <div>
+              <h2 id="hmis-title">HMIS接口同步</h2>
+              <p>平台作为现场采集和过程控制前端，将校验后的更换记录整理为HMIS可接收字段。</p>
+            </div>
+            <button class="primary-action" type="button" id="sync-now">同步待处理记录</button>
+          </div>
+
+          <div class="split-grid">
+            <section class="panel">
+              <div class="panel-title">
+                <h3>字段映射</h3>
+                <span>接口规则</span>
+              </div>
+              <div class="table-wrap compact-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>平台字段</th>
+                      <th>HMIS字段</th>
+                      <th>校验</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>闸瓦唯一编码</td><td>配件编码</td><td><span class="tag ok">唯一</span></td></tr>
+                    <tr><td>车辆车号</td><td>车辆编号</td><td><span class="tag ok">必填</span></td></tr>
+                    <tr><td>安装轮位</td><td>更换位数</td><td><span class="tag warn">复核</span></td></tr>
+                    <tr><td>作业人员</td><td>检修人员</td><td><span class="tag ok">实名</span></td></tr>
+                    <tr><td>换装时间</td><td>作业时间</td><td><span class="tag ok">时间戳</span></td></tr>
+                    <tr><td>异常原因</td><td>备注</td><td><span class="tag warn">授权</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-title">
+                <h3>同步队列</h3>
+                <span id="sync-count">12条待同步</span>
+              </div>
+              <div class="sync-list" id="sync-list"></div>
+            </section>
+          </div>
+
+          <section class="panel">
+            <div class="panel-title">
+              <h3>数据流</h3>
+              <span>接口链路</span>
+            </div>
+            <figure class="media-frame flow-image">
+              <img src="assets/data-flow-share.jpg" alt="闸瓦速换平台数据流示意图" />
+            </figure>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="script.js"></script>
+  </body>
+</html>
